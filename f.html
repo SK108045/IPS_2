@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>NeuralNet Corp — Employee Portal</title>
+    <link href="https://fonts.googleapis.com/css?family=Nunito:300,400,600,700,800" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+        }
+
+        .card {
+            display: flex;
+            width: 900px;
+            max-width: 95vw;
+            min-height: 500px;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 25px 60px rgba(0,0,0,0.5);
+        }
+
+        /* Left Panel */
+        .card-left {
+            flex: 1;
+            background: linear-gradient(160deg, #0f3460 0%, #1a1a2e 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 48px 32px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-left::before {
+            content: '';
+            position: absolute;
+            width: 300px; height: 300px;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.05);
+            top: -80px; left: -80px;
+        }
+        .card-left::after {
+            content: '';
+            position: absolute;
+            width: 200px; height: 200px;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.05);
+            bottom: -60px; right: -60px;
+        }
+
+        .brand-icon {
+            width: 72px; height: 72px;
+            background: rgba(78, 115, 223, 0.2);
+            border: 1px solid rgba(78, 115, 223, 0.4);
+            border-radius: 16px;
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 20px;
+            font-size: 28px;
+            color: #4e73df;
+        }
+
+        .brand-title {
+            color: #fff;
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            margin-bottom: 4px;
+        }
+
+        .brand-title span { color: #4e73df; }
+
+        .brand-sub {
+            color: rgba(255,255,255,0.4);
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 40px;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: rgba(255,255,255,0.55);
+            font-size: 13px;
+            margin-bottom: 14px;
+            width: 100%;
+            max-width: 240px;
+        }
+
+        .info-item i {
+            color: #4e73df;
+            width: 16px;
+            font-size: 13px;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(28, 200, 138, 0.1);
+            border: 1px solid rgba(28, 200, 138, 0.3);
+            color: #1cc88a;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            margin-top: 32px;
+        }
+
+        .status-dot {
+            width: 7px; height: 7px;
+            background: #1cc88a;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        /* Right Panel */
+        .card-right {
+            width: 380px;
+            background: #fff;
+            padding: 48px 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .login-title {
+            font-size: 22px;
+            font-weight: 800;
+            color: #2d3748;
+            margin-bottom: 4px;
+        }
+
+        .login-sub {
+            font-size: 13px;
+            color: #a0aec0;
+            margin-bottom: 32px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #4a5568;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #cbd5e0;
+            font-size: 14px;
+        }
+
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            padding: 12px 14px 12px 40px;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 8px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 14px;
+            color: #2d3748;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            background: #f7fafc;
+        }
+
+        input:focus {
+            border-color: #4e73df;
+            box-shadow: 0 0 0 3px rgba(78,115,223,0.12);
+            background: #fff;
+        }
+
+        .remember-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .remember-row input { width: auto; padding: 0; }
+
+        .remember-row label {
+            font-size: 12px;
+            color: #718096;
+            text-transform: none;
+            letter-spacing: 0;
+            margin: 0;
+            font-weight: 600;
+        }
+
+        .btn-login {
+            width: 100%;
+            padding: 13px;
+            background: #4e73df;
+            color: #fff;
+            font-family: 'Nunito', sans-serif;
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s, box-shadow 0.2s;
+            box-shadow: 0 4px 15px rgba(78,115,223,0.4);
+        }
+
+        .btn-login:hover { background: #3d5fc4; box-shadow: 0 6px 20px rgba(78,115,223,0.5); }
+        .btn-login:active { transform: scale(0.98); }
+
+        .btn-login.loading { opacity: 0.7; pointer-events: none; }
+
+        .error-msg {
+            display: none;
+            background: #fff5f5;
+            border: 1px solid #feb2b2;
+            color: #c53030;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .error-msg.show { display: flex; }
+
+        .divider {
+            border: none;
+            border-top: 1px solid #edf2f7;
+            margin: 24px 0;
+        }
+
+        .footer-links {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .footer-links a {
+            font-size: 12px;
+            color: #4e73df;
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .footer-links a:hover { text-decoration: underline; }
+
+        .support-note {
+            text-align: center;
+            font-size: 11px;
+            color: #a0aec0;
+            margin-top: 28px;
+        }
+
+        @media (max-width: 700px) {
+            .card-left { display: none; }
+            .card-right { width: 100%; border-radius: 16px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+
+    <!-- Left branding panel -->
+    <div class="card-left">
+        <div class="brand-icon"><i class="fas fa-shield-halved"></i></div>
+        <div class="brand-title">NeuralNet <span>Corp</span></div>
+        <div class="brand-sub">Employee Portal</div>
+
+        <div class="info-item"><i class="fas fa-lock"></i> SSO Protected Access</div>
+        <div class="info-item"><i class="fas fa-server"></i> Internal Network Only</div>
+        <div class="info-item"><i class="fas fa-user-shield"></i> IPS Monitored</div>
+        <div class="info-item"><i class="fas fa-clock"></i> Session timeout: 30 min</div>
+
+        <div class="status-badge">
+            <div class="status-dot"></div>
+            SYSTEMS OPERATIONAL
+        </div>
+    </div>
+
+    <!-- Right login form -->
+    <div class="card-right">
+        <div class="login-title">Welcome back</div>
+        <div class="login-sub">Sign in to your corporate account</div>
+
+        <div class="error-msg" id="error-msg">
+            <i class="fas fa-circle-exclamation"></i>
+            <span id="error-text">Invalid username or password.</span>
+        </div>
+
+        <div class="form-group">
+            <label for="username">Username</label>
+            <div class="input-wrapper">
+                <i class="fas fa-user"></i>
+                <input type="text" id="username" placeholder="firstname.lastname" autocomplete="username">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="password">Password</label>
+            <div class="input-wrapper">
+                <i class="fas fa-key"></i>
+                <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password">
+            </div>
+        </div>
+
+        <div class="remember-row">
+            <input type="checkbox" id="remember">
+            <label for="remember">Keep me signed in</label>
+        </div>
+
+        <button class="btn-login" id="login-btn" onclick="doLogin()">
+            <i class="fas fa-arrow-right-to-bracket"></i>&nbsp; Sign In
+        </button>
+
+        <hr class="divider">
+
+        <div class="footer-links">
+            <a href="#">Forgot Password?</a>
+            <a href="#">IT Support</a>
+        </div>
+
+        <div class="support-note">
+            Having trouble? Contact IT Helpdesk at ext. 1337<br>
+            &copy; 2025 NeuralNet Corp — All rights reserved
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // ── Hardcoded credentials ──────────────────────────────────────────────
+    const USERS = [
+        { username: "admin",       password: "admin123",    redirect: "index.html" },
+        { username: "j.smith",     password: "Password1!",  redirect: "index.html" },
+        { username: "it.admin",    password: "N3ur@lNet!",  redirect: "index.html" },
+    ];
+
+    // ── Allow login on Enter key ───────────────────────────────────────────
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Enter') doLogin();
+    });
+
+    function doLogin() {
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        const btn      = document.getElementById('login-btn');
+        const errorBox = document.getElementById('error-msg');
+        const errorTxt = document.getElementById('error-text');
+
+        // Clear previous error
+        errorBox.classList.remove('show');
+
+        // Basic empty check
+        if (!username || !password) {
+            errorTxt.textContent = 'Please enter your username and password.';
+            errorBox.classList.add('show');
+            return;
+        }
+
+        // Loading state
+        btn.classList.add('loading');
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>&nbsp; Authenticating...';
+
+        // Simulate network delay (makes it feel real)
+        setTimeout(() => {
+            const match = USERS.find(
+                u => u.username === username && u.password === password
+            );
+
+            if (match) {
+                // Save session
+                sessionStorage.setItem('neuralnet_user', username);
+                sessionStorage.setItem('neuralnet_auth', 'true');
+
+                btn.innerHTML = '<i class="fas fa-check"></i>&nbsp; Access Granted';
+                btn.style.background = '#1cc88a';
+
+                // Log the successful login event to localStorage (feeds dashboard)
+                logAuthEvent(username, 'SUCCESS', 'ALLOWED');
+
+                setTimeout(() => {
+                    window.location.href = match.redirect;
+                }, 700);
+
+            } else {
+                // Log failed attempt to localStorage (shows as brute force in dashboard)
+                logAuthEvent(username, 'FAILED', 'BLOCKED');
+
+                btn.classList.remove('loading');
+                btn.innerHTML = '<i class="fas fa-arrow-right-to-bracket"></i>&nbsp; Sign In';
+
+                // Increment failed attempts
+                let fails = parseInt(sessionStorage.getItem('fail_count') || '0') + 1;
+                sessionStorage.setItem('fail_count', fails);
+
+                if (fails >= 3) {
+                    errorTxt.textContent = `Multiple failed attempts detected (${fails}). This activity has been logged.`;
+                } else {
+                    errorTxt.textContent = 'Invalid username or password. This attempt has been logged.';
+                }
+                errorBox.classList.add('show');
+
+                // Shake the card
+                document.querySelector('.card-right').style.animation = 'shake 0.4s ease';
+                setTimeout(() => {
+                    document.querySelector('.card-right').style.animation = '';
+                }, 400);
+            }
+        }, 900);
+    }
+
+    function logAuthEvent(username, result, status) {
+        const events = JSON.parse(localStorage.getItem('ips_alerts') || '[]');
+        const srcIp  = generateFakeIp();
+
+        events.unshift({
+            id:             'auth-' + Date.now(),
+            timestamp:      new Date().toISOString(),
+            attack_type:    result === 'SUCCESS' ? 'normal' : 'ssh',
+            src_ip:         srcIp,
+            classification: result === 'SUCCESS' ? 'AUTH_SUCCESS' : 'BRUTE_FORCE_SSH',
+            severity:       result === 'SUCCESS' ? 'info' : 'critical',
+            status:         status,
+            confidence:     result === 'SUCCESS' ? 0.0 : parseFloat((Math.random() * 0.1 + 0.9).toFixed(4)),
+            signature:      result === 'SUCCESS'
+                ? 'AUTH Successful login: ' + username
+                : 'ET SCAN SSH Brute Force attempt — user: ' + username,
+            dest_port:      22
+        });
+
+        localStorage.setItem('ips_alerts', JSON.stringify(events));
+    }
+
+    function generateFakeIp() {
+        // Attacker IPs skew toward non-local ranges
+        const ranges = ['185.','91.','45.','197.','213.','103.','77.'];
+        const r = ranges[Math.floor(Math.random() * ranges.length)];
+        return r + Math.floor(Math.random()*255) + '.' +
+                   Math.floor(Math.random()*255) + '.' +
+                   Math.floor(Math.random()*255);
+    }
+</script>
+
+<style>
+    @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        20%       { transform: translateX(-8px); }
+        40%       { transform: translateX(8px); }
+        60%       { transform: translateX(-5px); }
+        80%       { transform: translateX(5px); }
+    }
+</style>
+
+</body>
+</html>

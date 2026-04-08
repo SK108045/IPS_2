@@ -1,0 +1,462 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*::-webkit-scrollbar{width:6px}*::-webkit-scrollbar-track{background:#0f172a}*::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}
+.page{display:none}.page.active{display:block}
+.nav-item{transition:all .2s}.nav-item:hover,.nav-item.active{background:#1e293b;color:#3b82f6}
+.badge-blocked{background:#7f1d1d;color:#fca5a5;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.badge-allowed{background:#14532d;color:#86efac;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.card-stat{transition:transform .2s}.card-stat:hover{transform:translateY(-3px)}
+@keyframes pulse-dot{0%,100%{opacity:.3;transform:scale(1)}50%{opacity:1;transform:scale(2)}}
+.threat-dot{animation:pulse-dot 2s infinite}
+.glitch-text{text-shadow:0 0 5px rgba(239,68,68,.8)}
+.toggle-switch{position:relative;width:40px;height:22px;background:#475569;border-radius:11px;cursor:pointer;transition:.3s;flex-shrink:0}
+.toggle-switch.on{background:#22c55e}.toggle-switch::after{content:'';position:absolute;width:16px;height:16px;background:#fff;border-radius:50%;top:3px;left:3px;transition:.3s}
+.toggle-switch.on::after{left:21px}
+#console-log::-webkit-scrollbar{width:8px}#console-log::-webkit-scrollbar-track{background:#0f172a}#console-log::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}
+</style>
+<script>
+    if (localStorage.getItem('ips_auth') !== 'true') {
+        window.location.href = 'login.html';
+    }
+    function logout() {
+        localStorage.removeItem('ips_auth');
+        window.location.href = 'login.html';
+    }
+</script>
+<title>NeuralNet IPS — Dashboard</title></head>
+<body class="bg-slate-950 text-slate-300 font-sans"><div class="flex h-screen">
+<aside class="w-56 bg-slate-900 border-r border-slate-800 flex flex-col flex-shrink-0">
+<div class="p-4 border-b border-slate-800"><h1 class="text-xl font-bold text-white">Neural<span class="text-blue-500">Net</span> IPS</h1>
+<p class="text-[10px] text-slate-500 mt-1">SOC Admin Console v4.3</p></div>
+<nav class="flex-1 p-3 space-y-1" id="sidebar-nav">
+<div class="nav-item active flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-sm" data-page="overview" onclick="navigate('overview')"><span>📊</span><span>Overview</span></div>
+<div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-sm" data-page="alerts" onclick="navigate('alerts')"><span>🚨</span><span>Alert Log</span></div>
+<div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-sm" data-page="traffic" onclick="navigate('traffic')"><span>📡</span><span>Traffic Monitor</span></div>
+<div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-sm" data-page="blocked" onclick="navigate('blocked')"><span>🛑</span><span>Blocked IPs</span></div>
+<div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-sm" data-page="rules" onclick="navigate('rules')"><span>📜</span><span>Rule Manager</span></div>
+<div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-sm" data-page="reports" onclick="navigate('reports')"><span>📋</span><span>Reports</span></div>
+<div class="nav-item flex items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer text-sm" data-page="infrastructure" onclick="navigate('infrastructure')"><span>☁️</span><span>Cloud Infrastructure</span></div>
+</nav>
+<div class="p-4 border-t border-slate-800 text-[10px] text-slate-600 flex flex-col gap-2">
+<a href="simulator.html" target="_blank" class="w-full text-center bg-purple-600 hover:bg-purple-700 text-white rounded p-1 mb-2">Open Simulator</a>
+<button onclick="logout()" class="w-full text-center border border-red-500/50 text-red-400 hover:bg-red-500/10 rounded p-1">Logout</button>
+<br>Engine: Suricata 7.0.3<br>© NeuralNet Security</div>
+</aside>
+<div class="flex-1 flex flex-col overflow-hidden">
+<header class="h-14 bg-slate-900 border-b border-slate-800 flex items-center justify-between px-6 flex-shrink-0">
+<div class="flex items-center gap-4"><span class="text-xs text-slate-500">System Time:</span><span id="live-clock" class="text-sm font-mono text-white">--:--:--</span></div>
+<div class="flex items-center gap-5">
+<div class="flex items-center gap-2"><span class="text-[10px] text-slate-500">EVENTS</span><span id="nav-event-count" class="text-sm font-bold text-blue-400">0</span></div>
+<div class="flex items-center gap-2"><span class="text-[10px] text-slate-500">BLOCKED</span><span id="nav-blocked-count" class="text-sm font-bold text-red-400">0</span></div>
+<div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div><span class="text-xs text-green-400 font-semibold">PROTECTED</span></div>
+<span class="text-[10px] text-slate-600">Suricata 7.0.3</span></div></header>
+<main class="flex-1 overflow-y-auto p-6" id="main-content">
+
+<div class="page active" id="page-overview">
+<h2 class="text-2xl font-bold text-white mb-6">Dashboard Overview</h2>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+<div class="card-stat bg-slate-900 border border-slate-800 rounded-xl p-5"><p class="text-xs text-slate-500 mb-1">Total Attacks</p><p id="stat-attacks" class="text-3xl font-bold text-red-400">0</p><p class="text-[10px] text-slate-600 mt-1">▲ Last 24 hours</p></div>
+<div class="card-stat bg-slate-900 border border-slate-800 rounded-xl p-5"><p class="text-xs text-slate-500 mb-1">Blocked IPs</p><p id="stat-blocked" class="text-3xl font-bold text-orange-400">0</p><p class="text-[10px] text-slate-600 mt-1">Unique sources</p></div>
+<div class="card-stat bg-slate-900 border border-slate-800 rounded-xl p-5"><p class="text-xs text-slate-500 mb-1">Alerts Today</p><p id="stat-today" class="text-3xl font-bold text-yellow-400">0</p><p class="text-[10px] text-slate-600 mt-1">Since midnight</p></div>
+<div class="card-stat bg-slate-900 border border-slate-800 rounded-xl p-5"><p class="text-xs text-slate-500 mb-1">Packets Inspected</p><p id="stat-packets" class="text-3xl font-bold text-blue-400">0</p><p class="text-[10px] text-slate-600 mt-1">Deep packet inspection</p></div>
+</div>
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
+<div class="xl:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5"><h3 class="text-sm font-bold text-white mb-3">Attack Frequency (24h)</h3><canvas id="chart-overview-line" height="120"></canvas></div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5"><h3 class="text-sm font-bold text-white mb-3">Live Threat Feed</h3><div id="threat-feed" class="space-y-2 max-h-[280px] overflow-y-auto text-xs"></div></div>
+</div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+<h3 class="text-sm font-bold text-white mb-3">🌐 Global Threat Map — Inbound Attack Origins</h3>
+<div class="relative w-full h-80 rounded-lg overflow-hidden bg-slate-800">
+<img src="https://upload.wikimedia.org/wikipedia/commons/8/80/World_map_-_low_resolution.svg" class="absolute inset-0 w-full h-full object-cover opacity-30" alt="World Map">
+<div class="absolute inset-0 border border-slate-700/30 rounded-lg" style="background:repeating-linear-gradient(0deg,transparent,transparent 39px,rgba(51,65,85,0.1) 40px),repeating-linear-gradient(90deg,transparent,transparent 39px,rgba(51,65,85,0.1) 40px)"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-blue-500" style="left:75%;top:25%;animation-delay:1.6s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-blue-500" style="left:84%;top:72%;animation-delay:0.4s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-red-500" style="left:56%;top:47%;animation-delay:0.3s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-blue-500" style="left:23%;top:44%;animation-delay:0.1s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-yellow-500" style="left:74%;top:23%;animation-delay:0.8s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-red-500" style="left:15%;top:29%;animation-delay:2.0s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-blue-500" style="left:17%;top:29%;animation-delay:0.3s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-red-500" style="left:84%;top:68%;animation-delay:0.1s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-blue-500" style="left:17%;top:32%;animation-delay:1.8s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-yellow-500" style="left:82%;top:34%;animation-delay:0.9s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-red-500" style="left:52%;top:28%;animation-delay:0.1s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-red-500" style="left:55%;top:47%;animation-delay:0.9s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-blue-500" style="left:17%;top:29%;animation-delay:1.9s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-red-500" style="left:82%;top:37%;animation-delay:1.7s"></div>
+<div class="threat-dot absolute w-2 h-2 rounded-full bg-yellow-500" style="left:86%;top:70%;animation-delay:0.7s"></div>
+
+<div class="absolute bottom-2 right-3 text-[9px] text-slate-600">Live inbound connections • Auto-refreshing</div>
+</div></div>
+</div>
+
+<div class="page" id="page-alerts">
+<h2 class="text-2xl font-bold text-white mb-6">Alert Log</h2>
+<div class="flex items-center gap-3 mb-4">
+<input type="text" id="alert-search" placeholder="Filter by attack type, IP, signature..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" oninput="refreshAlerts()">
+<select id="alert-filter-type" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-2.5 text-sm text-white" onchange="refreshAlerts()">
+<option value="">All Types</option><option value="sqli">SQL Injection</option><option value="syn">SYN Flood</option><option value="ssh">SSH Brute Force</option><option value="normal">Normal</option></select>
+<button onclick="exportAlerts()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm px-4 py-2.5 rounded-lg transition-colors">📥 Export .txt</button></div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+<table class="w-full text-sm"><thead><tr class="bg-slate-800 text-slate-400 text-xs"><th class="px-4 py-3 text-left">Timestamp</th><th class="px-4 py-3 text-left">Source IP</th><th class="px-4 py-3 text-left">Attack Type</th><th class="px-4 py-3 text-left">Signature</th><th class="px-4 py-3 text-left">Confidence</th><th class="px-4 py-3 text-left">Severity</th><th class="px-4 py-3 text-left">Status</th></tr></thead>
+<tbody id="alert-table-body"></tbody></table></div>
+<p class="text-[10px] text-slate-600 mt-2">Auto-refreshes every 3 seconds • Newest first</p></div>
+
+<div class="page" id="page-traffic">
+<h2 class="text-2xl font-bold text-white mb-6">Traffic Monitor</h2>
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5"><h3 class="text-sm font-bold text-white mb-3">Packets Per Second (Live)</h3><canvas id="chart-pps" height="140"></canvas></div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5"><h3 class="text-sm font-bold text-white mb-3">Protocol Breakdown</h3><canvas id="chart-proto" height="140"></canvas></div></div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5"><h3 class="text-sm font-bold text-white mb-3">Top Attacking IPs</h3><canvas id="chart-top-ips" height="100"></canvas></div></div>
+
+<div class="page" id="page-blocked">
+<h2 class="text-2xl font-bold text-white mb-6">Blocked IPs</h2>
+<div class="flex items-center gap-3 mb-4">
+<input type="text" id="manual-block-ip" placeholder="Enter IP to block manually..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+<button onclick="manualBlock()" class="bg-red-600 hover:bg-red-700 text-white text-sm px-4 py-2.5 rounded-lg">🛑 Block IP</button></div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+<table class="w-full text-sm"><thead><tr class="bg-slate-800 text-slate-400 text-xs"><th class="px-4 py-3 text-left">IP Address</th><th class="px-4 py-3 text-left">Country</th><th class="px-4 py-3 text-left">Attack Count</th><th class="px-4 py-3 text-left">First Seen</th><th class="px-4 py-3 text-left">Last Seen</th><th class="px-4 py-3 text-left">Action</th></tr></thead>
+<tbody id="blocked-table-body"></tbody></table></div></div>
+
+<div class="page" id="page-rules">
+<h2 class="text-2xl font-bold text-white mb-6">Suricata Rule Manager</h2>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+<div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-white">Active Rulesets — Custom DVWA Rules</h3><span class="text-[10px] text-slate-500">5 rules loaded</span></div>
+<div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-3 mb-2">
+<code class="text-green-400 text-xs flex-1 mr-4 break-all">alert http any any -> $HOME_NET 80 (msg:"CUSTOM SQLi attempt DVWA"; sid:9000001;)</code>
+<div class="flex items-center gap-3 flex-shrink-0">
+<span class="text-[10px] text-slate-500" id="rule-trigger-0">Never</span>
+<span class="badge-allowed text-[10px]" id="rule-status-0">ENABLED</span>
+<div class="toggle-switch on" id="rule-toggle-0" onclick="toggleRule(0)"></div>
+</div></div><div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-3 mb-2">
+<code class="text-green-400 text-xs flex-1 mr-4 break-all">alert http any any -> $HOME_NET 80 (msg:"CUSTOM XSS attempt DVWA"; sid:9000002;)</code>
+<div class="flex items-center gap-3 flex-shrink-0">
+<span class="text-[10px] text-slate-500" id="rule-trigger-1">Never</span>
+<span class="badge-allowed text-[10px]" id="rule-status-1">ENABLED</span>
+<div class="toggle-switch on" id="rule-toggle-1" onclick="toggleRule(1)"></div>
+</div></div><div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-3 mb-2">
+<code class="text-green-400 text-xs flex-1 mr-4 break-all">alert tcp any any -> $HOME_NET 3306 (msg:"CUSTOM MySQL brute force"; sid:9000003;)</code>
+<div class="flex items-center gap-3 flex-shrink-0">
+<span class="text-[10px] text-slate-500" id="rule-trigger-2">Never</span>
+<span class="badge-allowed text-[10px]" id="rule-status-2">ENABLED</span>
+<div class="toggle-switch on" id="rule-toggle-2" onclick="toggleRule(2)"></div>
+</div></div><div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-3 mb-2">
+<code class="text-green-400 text-xs flex-1 mr-4 break-all">alert http any any -> $HOME_NET 80 (msg:"CUSTOM Directory traversal"; sid:9000004;)</code>
+<div class="flex items-center gap-3 flex-shrink-0">
+<span class="text-[10px] text-slate-500" id="rule-trigger-3">Never</span>
+<span class="badge-allowed text-[10px]" id="rule-status-3">ENABLED</span>
+<div class="toggle-switch on" id="rule-toggle-3" onclick="toggleRule(3)"></div>
+</div></div><div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg p-3 mb-2">
+<code class="text-green-400 text-xs flex-1 mr-4 break-all">alert http any any -> $HOME_NET 80 (msg:"CUSTOM Nikto scanner detected"; sid:9000005;)</code>
+<div class="flex items-center gap-3 flex-shrink-0">
+<span class="text-[10px] text-slate-500" id="rule-trigger-4">Never</span>
+<span class="badge-allowed text-[10px]" id="rule-status-4">ENABLED</span>
+<div class="toggle-switch on" id="rule-toggle-4" onclick="toggleRule(4)"></div>
+</div></div>
+</div></div>
+
+<div class="page" id="page-reports">
+<h2 class="text-2xl font-bold text-white mb-6">Threat Intelligence Report</h2>
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5"><h3 class="text-sm font-bold text-white mb-4">Summary Statistics</h3>
+<div id="report-summary" class="space-y-3 text-sm"></div></div>
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5"><h3 class="text-sm font-bold text-white mb-4">Attack Distribution</h3>
+<div id="report-breakdown" class="space-y-3 text-sm"></div></div></div>
+<button onclick="downloadReport()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-lg transition-colors">📥 Download Full Report (.txt)</button></div>
+<div class="page" id="page-infrastructure">
+<h2 class="text-2xl font-bold text-white mb-6">AWS Edge Infrastructure</h2>
+
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+  <!-- Hub Server -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 relative overflow-hidden">
+    <div class="absolute top-0 left-0 w-1 h-full bg-blue-500"></div>
+    <div class="flex justify-between items-start mb-4">
+      <div>
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">hub_server <span class="bg-blue-900/50 text-blue-400 border border-blue-700/50 text-[9px] px-2 py-0.5 rounded uppercase tracking-wider">Suricata IPS Gateway + ML Core</span></h3>
+        <p class="text-[10px] text-slate-400 font-mono mt-1">IP: 54.221.145.78</p>
+        <p class="text-[9px] text-slate-500 font-mono mt-0.5 truncate w-40">ec2-54-221-145-78.compute-1.amazonaws.com</p>
+      </div>
+      <div class="text-right">
+        <div class="text-[10px] text-slate-500">Latency</div>
+        <div class="text-sm font-mono text-blue-400" id="lat-hub">4ms</div>
+        <div class="text-[9px] text-slate-600 mt-1">us-east-1c</div>
+      </div>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <div class="flex justify-between text-[10px] text-slate-400 mb-1"><span>CPU Load</span><span id="cpu-hub">24%</span></div>
+        <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="h-1.5 rounded-full bg-blue-500 transition-all duration-300" id="cpu-bar-hub" style="width: 24%"></div></div>
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] text-slate-400 mb-1"><span>RAM Usage</span><span id="ram-hub">1.20GB / 2GB</span></div>
+        <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="h-1.5 rounded-full bg-purple-500 transition-all duration-300" id="ram-bar-hub" style="width: 60%"></div></div>
+      </div>
+    </div>
+    <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center text-[10px]">
+      <span class="text-slate-500">ID: i-0293934d847f7756e</span>
+      <span class="text-green-500 flex items-center gap-1"><div class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div> Processing</span>
+    </div>
+  </div>
+
+  <!-- Web Server 2 -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 relative overflow-hidden">
+    <div class="absolute top-0 left-0 w-1 h-full bg-purple-500"></div>
+    <div class="flex justify-between items-start mb-4">
+      <div>
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">Web_server2 <span class="bg-purple-900/50 text-purple-400 border border-purple-700/50 text-[9px] px-2 py-0.5 rounded uppercase tracking-wider">Customer Database Tracker</span></h3>
+        <p class="text-[10px] text-slate-400 font-mono mt-1">IP: 34.229.123.188</p>
+        <p class="text-[9px] text-slate-500 font-mono mt-0.5 truncate w-40">ec2-34-229-123-188.compute-1.amazonaws.com</p>
+      </div>
+      <div class="text-right">
+        <div class="text-[10px] text-slate-500">Latency</div>
+        <div class="text-sm font-mono text-blue-400" id="lat-web2">7ms</div>
+        <div class="text-[9px] text-slate-600 mt-1">us-east-1c</div>
+      </div>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <div class="flex justify-between text-[10px] text-slate-400 mb-1"><span>CPU Load</span><span id="cpu-web2">18%</span></div>
+        <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="h-1.5 rounded-full bg-blue-500 transition-all duration-300" id="cpu-bar-web2" style="width: 18%"></div></div>
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] text-slate-400 mb-1"><span>RAM Usage</span><span id="ram-web2">0.45GB / 1GB</span></div>
+        <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="h-1.5 rounded-full bg-purple-500 transition-all duration-300" id="ram-bar-web2" style="width: 45%"></div></div>
+      </div>
+    </div>
+    <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center text-[10px]">
+      <span class="text-slate-500">ID: i-0df651bbaa1537290</span>
+      <span class="text-green-500 flex items-center gap-1"><div class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div> Processing</span>
+    </div>
+  </div>
+
+  <!-- Web Server -->
+  <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 relative overflow-hidden">
+    <div class="absolute top-0 left-0 w-1 h-full bg-orange-500"></div>
+    <div class="flex justify-between items-start mb-4">
+      <div>
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">Web_server <span class="bg-orange-900/50 text-orange-400 border border-orange-700/50 text-[9px] px-2 py-0.5 rounded uppercase tracking-wider">Corporate Login Portal</span></h3>
+        <p class="text-[10px] text-slate-400 font-mono mt-1">IP: 3.87.68.225</p>
+        <p class="text-[9px] text-slate-500 font-mono mt-0.5 truncate w-40">ec2-54-89-162-227.compute-1.amazonaws.com</p>
+      </div>
+      <div class="text-right">
+        <div class="text-[10px] text-slate-500">Latency</div>
+        <div class="text-sm font-mono text-blue-400" id="lat-web">8ms</div>
+        <div class="text-[9px] text-slate-600 mt-1">us-east-1c</div>
+      </div>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <div class="flex justify-between text-[10px] text-slate-400 mb-1"><span>CPU Load</span><span id="cpu-web">11%</span></div>
+        <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="h-1.5 rounded-full bg-blue-500 transition-all duration-300" id="cpu-bar-web" style="width: 11%"></div></div>
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] text-slate-400 mb-1"><span>RAM Usage</span><span id="ram-web">0.30GB / 1GB</span></div>
+        <div class="w-full bg-slate-800 rounded-full h-1.5"><div class="h-1.5 rounded-full bg-purple-500 transition-all duration-300" id="ram-bar-web" style="width: 30%"></div></div>
+      </div>
+    </div>
+    <div class="mt-4 pt-3 border-t border-slate-800 flex justify-between items-center text-[10px]">
+      <span class="text-slate-500">ID: i-05f6c57a8b52a6de8</span>
+      <span class="text-green-500 flex items-center gap-1"><div class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></div> Processing</span>
+    </div>
+  </div>
+</div>
+
+<div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+<h3 class="text-sm font-bold text-white mb-4">AWS VPC Event Router Sync Log</h3>
+<div class="bg-black border border-slate-800 rounded-lg p-4 font-mono text-[10px] text-slate-400 h-40 overflow-y-auto" id="infra-terminal">
+<div class="text-green-400">Initialize AWS Direct Connect to us-east-1c... [OK]</div>
+<div>Establishing secure tunnel to Web_server2 (3.86.218.182)... <span class="text-green-400">[OK]</span></div>
+<div>Establishing secure tunnel to Web_server (54.89.162.227)... <span class="text-green-400">[OK]</span></div>
+<div>Checking ML Model consistency across VPC subnets...</div>
+<div class="text-blue-400 mt-1">✓ hub_server hash: 0x9f4a2b (v2.1) - ALIGNED</div>
+<div class="text-blue-400">✓ Web_server2 hash: 0x9f4a2b (v2.1) - ALIGNED</div>
+<div class="text-blue-400">✓ Web_server hash: 0x9f4a2b (v2.1) - ALIGNED</div>
+<div class="mt-2 text-slate-500">Waiting for inter-node events...</div>
+</div>
+</div>
+</div>
+</main></div></div>
+<script>
+const SEED_DATA=[{"id": "447ebbcc", "timestamp": "2026-03-18T05:08:14.380988", "attack_type": "normal", "src_ip": "78.46.89.102", "classification": "NORMAL_TRAFFIC", "severity": "info", "status": "allowed", "confidence": 0.0725, "signature": "Standard HTTP Request"}, {"id": "5bc04f00", "timestamp": "2026-03-18T02:08:14.380988", "attack_type": "sqli", "src_ip": "156.34.12.77", "classification": "INJECTION_SQL", "severity": "critical", "status": "blocked", "confidence": 0.9848, "signature": "ET WEB_SERVER SQL Injection attempt"}, {"id": "074aa8dd", "timestamp": "2026-03-17T14:23:14.380988", "attack_type": "normal", "src_ip": "78.46.89.102", "classification": "NORMAL_TRAFFIC", "severity": "info", "status": "allowed", "confidence": 0.1411, "signature": "Standard HTTP Request"}, {"id": "4bc818c9", "timestamp": "2026-03-18T02:06:14.380988", "attack_type": "normal", "src_ip": "91.121.87.10", "classification": "NORMAL_TRAFFIC", "severity": "info", "status": "allowed", "confidence": 0.1105, "signature": "Standard HTTP Request"}, {"id": "f040bdb3", "timestamp": "2026-03-17T11:14:14.380988", "attack_type": "syn", "src_ip": "78.46.89.102", "classification": "DOS_SYN_FLOOD", "severity": "critical", "status": "blocked", "confidence": 0.9213, "signature": "ET DOS SYN Flood detected"}, {"id": "244dc2f8", "timestamp": "2026-03-18T10:20:14.380988", "attack_type": "normal", "src_ip": "203.110.5.41", "classification": "NORMAL_TRAFFIC", "severity": "info", "status": "allowed", "confidence": 0.1401, "signature": "Standard HTTP Request"}, {"id": "a7d4d712", "timestamp": "2026-03-18T05:59:14.380988", "attack_type": "sqli", "src_ip": "103.45.67.89", "classification": "INJECTION_SQL", "severity": "critical", "status": "blocked", "confidence": 0.9396, "signature": "ET WEB_SERVER SQL Injection attempt"}, {"id": "ab81915f", "timestamp": "2026-03-18T00:09:14.380988", "attack_type": "sqli", "src_ip": "185.220.101.42", "classification": "INJECTION_SQL", "severity": "critical", "status": "blocked", "confidence": 0.9175, "signature": "ET WEB_SERVER SQL Injection attempt"}, {"id": "0c35b43d", "timestamp": "2026-03-17T23:48:14.380988", "attack_type": "syn", "src_ip": "156.34.12.77", "classification": "DOS_SYN_FLOOD", "severity": "critical", "status": "blocked", "confidence": 0.9135, "signature": "ET DOS SYN Flood detected"}, {"id": "2db68e3d", "timestamp": "2026-03-17T21:52:14.380988", "attack_type": "ssh", "src_ip": "103.45.67.89", "classification": "BRUTE_FORCE_SSH", "severity": "high", "status": "blocked", "confidence": 0.9189, "signature": "ET SCAN SSH Brute Force attempt"}, {"id": "40ef43c8", "timestamp": "2026-03-17T12:51:14.380988", "attack_type": "sqli", "src_ip": "203.110.5.41", "classification": "INJECTION_SQL", "severity": "critical", "status": "blocked", "confidence": 0.9352, "signature": "ET WEB_SERVER SQL Injection attempt"}, {"id": "bdcc7d51", "timestamp": "2026-03-18T06:07:14.380988", "attack_type": "ssh", "src_ip": "103.45.67.89", "classification": "BRUTE_FORCE_SSH", "severity": "high", "status": "blocked", "confidence": 0.947, "signature": "ET SCAN SSH Brute Force attempt"}, {"id": "40c684b0", "timestamp": "2026-03-17T21:45:14.380988", "attack_type": "sqli", "src_ip": "62.210.105.116", "classification": "INJECTION_SQL", "severity": "critical", "status": "blocked", "confidence": 0.9771, "signature": "ET WEB_SERVER SQL Injection attempt"}, {"id": "8e06e82c", "timestamp": "2026-03-18T02:56:14.380988", "attack_type": "sqli", "src_ip": "156.34.12.77", "classification": "INJECTION_SQL", "severity": "critical", "status": "blocked", "confidence": 0.9133, "signature": "ET WEB_SERVER SQL Injection attempt"}, {"id": "d1152568", "timestamp": "2026-03-17T19:51:14.380988", "attack_type": "normal", "src_ip": "156.34.12.77", "classification": "NORMAL_TRAFFIC", "severity": "info", "status": "allowed", "confidence": 0.1141, "signature": "Standard HTTP Request"}];
+function getEvents(){try{return JSON.parse(localStorage.getItem('ips_events')||'[]')}catch(e){return[]}}
+function saveEvents(ev){localStorage.setItem('ips_events',JSON.stringify(ev));updateNavCounts()}
+if(!localStorage.getItem('ips_seeded')){localStorage.setItem('ips_events',JSON.stringify(SEED_DATA));localStorage.setItem('ips_seeded','1')}
+
+function navigate(page){
+document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+document.getElementById('page-'+page).classList.add('active');
+document.querySelectorAll('.nav-item').forEach(n=>{n.classList.remove('active');if(n.dataset.page===page)n.classList.add('active')});
+if(page==='alerts')refreshAlerts();if(page==='traffic')refreshTrafficCharts();if(page==='blocked')refreshBlocked();
+if(page==='overview')refreshOverview();if(page==='reports')refreshReports();if(page==='rules')refreshRules();
+if(page==='infrastructure')refreshInfra()}
+
+function updateClock(){document.getElementById('live-clock').textContent=new Date().toLocaleTimeString()}
+setInterval(updateClock,1000);updateClock();
+
+function updateNavCounts(){
+const ev=getEvents();
+document.getElementById('nav-event-count').textContent=ev.length;
+document.getElementById('nav-blocked-count').textContent=ev.filter(e=>e.status==='blocked').length}
+updateNavCounts();
+
+function refreshAlerts(){
+const evts=getEvents(),tbody=document.getElementById('alert-table-body');if(!tbody)return;
+const search=(document.getElementById('alert-search')?.value||'').toLowerCase();
+const ftype=document.getElementById('alert-filter-type')?.value||'';
+let filtered=evts.filter(e=>{let m=true;if(search)m=JSON.stringify(e).toLowerCase().includes(search);if(ftype)m=m&&e.attack_type===ftype;return m});
+filtered.sort((a,b)=>new Date(b.timestamp)-new Date(a.timestamp));
+tbody.innerHTML=filtered.map(e=>'<tr class="border-b border-slate-800/50 hover:bg-slate-800/30"><td class="px-4 py-2.5 text-xs font-mono text-slate-400">'+new Date(e.timestamp).toLocaleString()+'</td><td class="px-4 py-2.5 text-xs font-mono text-white">'+e.src_ip+'</td><td class="px-4 py-2.5 text-xs">'+e.attack_type.toUpperCase()+'</td><td class="px-4 py-2.5 text-xs text-slate-400">'+e.signature+'</td><td class="px-4 py-2.5 text-xs font-mono text-blue-400">'+(e.confidence*100).toFixed(1)+'%</td><td class="px-4 py-2.5 text-xs"><span class="'+(e.severity==='critical'?'text-red-400':e.severity==='high'?'text-orange-400':'text-slate-400')+'">'+e.severity.toUpperCase()+'</span></td><td class="px-4 py-2.5 text-xs"><span class="'+(e.status==='blocked'?'badge-blocked':'badge-allowed')+'">'+e.status.toUpperCase()+'</span></td></tr>').join('')}
+setInterval(refreshAlerts,3000);
+
+function exportAlerts(){
+const evts=getEvents();let txt="NeuralNet IPS — Alert Export\n"+"=".repeat(60)+"\nGenerated: "+new Date().toLocaleString()+"\n\n";
+evts.forEach(e=>{txt+=e.timestamp+" | "+e.src_ip+" | "+e.attack_type+" | "+e.signature+" | conf:"+e.confidence+" | "+e.severity+" | "+e.status+"\n"});
+const b=new Blob([txt],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='alerts.txt';a.click()}
+
+let ppsChart,protoChart,topIpChart,ppsData=[],ppsLabels=[];
+function initTrafficCharts(){
+const ppsCtx=document.getElementById('chart-pps');if(!ppsCtx)return;
+for(let i=0;i<30;i++){ppsLabels.push('');ppsData.push(Math.floor(Math.random()*200)+100)}
+ppsChart=new Chart(ppsCtx,{type:'line',data:{labels:ppsLabels,datasets:[{label:'PPS',data:ppsData,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,0.1)',fill:true,tension:0.4,pointRadius:0,borderWidth:2}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{display:false},y:{grid:{color:'#1e293b'},ticks:{color:'#64748b',font:{size:10}}}},animation:{duration:300}}});
+const pCtx=document.getElementById('chart-proto');
+protoChart=new Chart(pCtx,{type:'doughnut',data:{labels:['TCP','UDP','HTTP','SSH','ICMP'],datasets:[{data:[45,15,25,10,5],backgroundColor:['#3b82f6','#8b5cf6','#22c55e','#f59e0b','#64748b'],borderWidth:0}]},options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{size:11},padding:12}}}}});
+const tCtx=document.getElementById('chart-top-ips');
+topIpChart=new Chart(tCtx,{type:'bar',data:{labels:[],datasets:[{label:'Attacks',data:[],backgroundColor:'#ef4444',borderRadius:4}]},options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1e293b'},ticks:{color:'#64748b'}},y:{grid:{display:false},ticks:{color:'#94a3b8',font:{size:11}}}}}})}
+
+function refreshTrafficCharts(){
+if(!topIpChart)return;
+const evts=getEvents(),ipCount={};evts.filter(e=>e.status==='blocked').forEach(e=>{ipCount[e.src_ip]=(ipCount[e.src_ip]||0)+1});
+const sorted=Object.entries(ipCount).sort((a,b)=>b[1]-a[1]).slice(0,8);
+topIpChart.data.labels=sorted.map(s=>s[0]);topIpChart.data.datasets[0].data=sorted.map(s=>s[1]);topIpChart.update()}
+
+function tickPPS(){if(!ppsChart)return;
+let v=Math.floor(Math.random()*200)+100;
+ppsData.push(v);ppsData.shift();ppsChart.update()}
+setInterval(tickPPS,1000);
+
+const flagMap={'103':'🇷🇺','185':'🇩🇪','45':'🇺🇸','91':'🇫🇷','78':'🇬🇧','203':'🇨🇳','156':'🇧🇷','62':'🇳🇱','192':'🏴'};
+function getFlag(ip){const p=ip.split('.')[0];return flagMap[p]||'🌐'}
+function getCountry(ip){const m={'103':'Russia','185':'Germany','45':'United States','91':'France','78':'United Kingdom','203':'China','156':'Brazil','62':'Netherlands','192':'Local'};return m[ip.split('.')[0]]||'Unknown'}
+function refreshBlocked(){
+const evts=getEvents(),blocked={},tbody=document.getElementById('blocked-table-body');if(!tbody)return;
+evts.filter(e=>e.status==='blocked').forEach(e=>{if(!blocked[e.src_ip])blocked[e.src_ip]={count:0,first:e.timestamp,last:e.timestamp};
+blocked[e.src_ip].count++;if(new Date(e.timestamp)<new Date(blocked[e.src_ip].first))blocked[e.src_ip].first=e.timestamp;
+if(new Date(e.timestamp)>new Date(blocked[e.src_ip].last))blocked[e.src_ip].last=e.timestamp});
+const manual=JSON.parse(localStorage.getItem('ips_manual_blocks')||'[]');
+manual.forEach(ip=>{if(!blocked[ip])blocked[ip]={count:0,first:new Date().toISOString(),last:new Date().toISOString()}});
+tbody.innerHTML=Object.entries(blocked).map(([ip,d])=>'<tr class="border-b border-slate-800/50 hover:bg-slate-800/30"><td class="px-4 py-2.5 text-xs font-mono text-white">'+ip+'</td><td class="px-4 py-2.5 text-xs">'+getFlag(ip)+' '+getCountry(ip)+'</td><td class="px-4 py-2.5 text-xs font-mono text-red-400">'+d.count+'</td><td class="px-4 py-2.5 text-xs text-slate-400">'+new Date(d.first).toLocaleString()+'</td><td class="px-4 py-2.5 text-xs text-slate-400">'+new Date(d.last).toLocaleString()+'</td><td class="px-4 py-2.5"><button onclick="unblockIP(\''+ip+'\')" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-1 rounded transition-colors">Unblock</button></td></tr>').join('')}
+
+function unblockIP(ip){let evts=getEvents().filter(e=>!(e.src_ip===ip&&e.status==='blocked'));saveEvents(evts);
+let manual=JSON.parse(localStorage.getItem('ips_manual_blocks')||'[]');manual=manual.filter(i=>i!==ip);localStorage.setItem('ips_manual_blocks',JSON.stringify(manual));refreshBlocked()}
+function manualBlock(){const ip=document.getElementById('manual-block-ip').value.trim();if(!ip)return;
+let manual=JSON.parse(localStorage.getItem('ips_manual_blocks')||'[]');if(!manual.includes(ip))manual.push(ip);
+localStorage.setItem('ips_manual_blocks',JSON.stringify(manual));document.getElementById('manual-block-ip').value='';refreshBlocked()}
+
+function toggleRule(i){const el=document.getElementById('rule-toggle-'+i),st=document.getElementById('rule-status-'+i);
+el.classList.toggle('on');if(el.classList.contains('on')){st.textContent='ENABLED';st.className='badge-allowed text-[10px]'}
+else{st.textContent='DISABLED';st.className='badge-blocked text-[10px]'}}
+function refreshRules(){
+const evts=getEvents();const sigs=['SQLi','XSS','MySQL','traversal','Nikto'];
+sigs.forEach((s,i)=>{const el=document.getElementById('rule-trigger-'+i);
+const match=evts.find(e=>e.signature.toLowerCase().includes(s.toLowerCase()));
+if(match)el.textContent=new Date(match.timestamp).toLocaleTimeString();else el.textContent='Never'})}
+
+let overviewChart;
+function refreshOverview(){
+const evts=getEvents(),now=new Date();
+document.getElementById('stat-attacks').textContent=evts.filter(e=>e.status==='blocked').length;
+const uniqueIps=new Set(evts.filter(e=>e.status==='blocked').map(e=>e.src_ip));
+document.getElementById('stat-blocked').textContent=uniqueIps.size;
+const today=evts.filter(e=>new Date(e.timestamp).toDateString()===now.toDateString());
+document.getElementById('stat-today').textContent=today.length;
+document.getElementById('stat-packets').textContent=(evts.length*2847+Math.floor(Math.random()*10000)).toLocaleString();
+const feed=document.getElementById('threat-feed');if(feed){
+feed.innerHTML=evts.slice(0,20).map(e=>'<div class="flex items-center gap-2 p-2 rounded bg-slate-950 border border-slate-800/50"><span class="w-1.5 h-1.5 rounded-full flex-shrink-0 '+(e.status==='blocked'?'bg-red-500':'bg-green-500')+'"></span><span class="text-slate-400 flex-1">'+e.src_ip+' — '+e.classification+'</span><span class="text-slate-600 text-[10px]">'+new Date(e.timestamp).toLocaleTimeString()+'</span></div>').join('')}
+const hours=Array.from({length:24},(_,i)=>i+'h');
+const hourData=new Array(24).fill(0);
+evts.forEach(e=>{const h=new Date(e.timestamp).getHours();hourData[h]++});
+if(overviewChart)overviewChart.destroy();
+const ctx=document.getElementById('chart-overview-line');
+overviewChart=new Chart(ctx,{type:'line',data:{labels:hours,datasets:[{label:'Attacks',data:hourData,borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,0.1)',fill:true,tension:0.4,pointRadius:2,pointBackgroundColor:'#ef4444',borderWidth:2}]},options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#1e293b'},ticks:{color:'#64748b',font:{size:10}}},y:{grid:{color:'#1e293b'},ticks:{color:'#64748b',font:{size:10}}}}}})}
+
+function refreshReports(){
+const evts=getEvents(),sum=document.getElementById('report-summary'),brk=document.getElementById('report-breakdown');if(!sum)return;
+const blocked=evts.filter(e=>e.status==='blocked'),total=evts.length;
+const ipCount={};blocked.forEach(e=>{ipCount[e.src_ip]=(ipCount[e.src_ip]||0)+1});
+const topIP=Object.entries(ipCount).sort((a,b)=>b[1]-a[1])[0];
+const hourCount=new Array(24).fill(0);evts.forEach(e=>{hourCount[new Date(e.timestamp).getHours()]++});
+const busyHour=hourCount.indexOf(Math.max(...hourCount));
+sum.innerHTML='<div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">Total Events</span><span class="text-white font-bold">'+total+'</span></div><div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">Blocked Threats</span><span class="text-red-400 font-bold">'+blocked.length+'</span></div><div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">Most Active Attacker</span><span class="text-white font-mono">'+(topIP?topIP[0]+' ('+topIP[1]+')':'N/A')+'</span></div><div class="flex justify-between py-2 border-b border-slate-800"><span class="text-slate-400">Busiest Hour</span><span class="text-white">'+busyHour+':00</span></div><div class="flex justify-between py-2"><span class="text-slate-400">Allowed Traffic</span><span class="text-green-400 font-bold">'+evts.filter(e=>e.status==='allowed').length+'</span></div>';
+const types={};evts.forEach(e=>{types[e.attack_type]=(types[e.attack_type]||0)+1});
+brk.innerHTML=Object.entries(types).map(([t,c])=>{const pct=(c/total*100).toFixed(1);
+return '<div class="mb-2"><div class="flex justify-between text-xs mb-1"><span class="text-slate-400">'+t.toUpperCase()+'</span><span class="text-white">'+c+' ('+pct+'%)</span></div><div class="w-full bg-slate-800 rounded-full h-2"><div class="h-2 rounded-full '+(t==='normal'?'bg-green-500':'bg-red-500')+'" style="width:'+pct+'%"></div></div></div>'}).join('')}
+
+function downloadReport(){
+const evts=getEvents(),blocked=evts.filter(e=>e.status==='blocked');
+const ipCount={};blocked.forEach(e=>{ipCount[e.src_ip]=(ipCount[e.src_ip]||0)+1});
+const topIP=Object.entries(ipCount).sort((a,b)=>b[1]-a[1])[0];
+const types={};evts.forEach(e=>{types[e.attack_type]=(types[e.attack_type]||0)+1});
+let rpt="╔══════════════════════════════════════════════╗\n";
+rpt+="║   NeuralNet IPS — Threat Intelligence Report  ║\n";
+rpt+="╚══════════════════════════════════════════════╝\n\n";
+rpt+="Generated: "+new Date().toLocaleString()+"\nEngine: Suricata 7.0.3\nML Model: Isolation Forest v2.1\n\n";
+rpt+="── SUMMARY ──\nTotal Events: "+evts.length+"\nBlocked Threats: "+blocked.length+"\nAllowed Traffic: "+evts.filter(e=>e.status==='allowed').length+"\nMost Active Attacker: "+(topIP?topIP[0]+" ("+topIP[1]+" attacks)":"N/A")+"\n\n";
+rpt+="── BREAKDOWN BY TYPE ──\n";Object.entries(types).forEach(([t,c])=>{rpt+=t.toUpperCase()+": "+c+" ("+(c/evts.length*100).toFixed(1)+"%)\n"});
+rpt+="\n── ALL EVENTS ──\n";evts.forEach(e=>{rpt+=e.timestamp+" | "+e.src_ip+" | "+e.attack_type+" | "+e.signature+" | "+e.status+"\n"});
+const b=new Blob([rpt],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='NeuralNet_IPS_Report.txt';a.click()}
+
+// Polling for updates
+setInterval(()=>{ if(getEvents().length !== parseInt(document.getElementById('nav-event-count').textContent)) {
+    updateNavCounts();
+    if(document.getElementById('page-overview').classList.contains('active')) refreshOverview();
+    if(document.getElementById('page-alerts').classList.contains('active')) refreshAlerts();
+    if(document.getElementById('page-traffic').classList.contains('active')) refreshTrafficCharts();
+    if(document.getElementById('page-blocked').classList.contains('active')) refreshBlocked();
+}}, 2000);
+
+let infraInterval;
+function refreshInfra() {
+    if(infraInterval) clearInterval(infraInterval);
+    const term = document.getElementById('infra-terminal');
+    
+    infraInterval = setInterval(() => {
+        ['hub', 'web2', 'web'].forEach(node => {
+            let cpu = Math.floor(Math.random() * 25) + 5;
+            if(node === 'hub') cpu += 15; 
+            
+            const ramSpan = (Math.random() * 0.1 - 0.05);
+            let currentRamStr = document.getElementById(`ram-${node}`).innerText.split('GB')[0];
+            let currentRam = parseFloat(currentRamStr) + ramSpan;
+            let maxRam = node === 'hub' ? 2.0 : 1.0;
+            
+            if(currentRam < (maxRam*0.2)) currentRam = (maxRam*0.2);
+            if(currentRam > (maxRam*0.8)) currentRam = (maxRam*0.8);
+            
+            const ramPct = (currentRam / maxRam) * 100;
+            
+            document.getElementById(`cpu-${node}`).innerText = `${cpu}%`;
+            document.getElementById(`cpu-bar-${node}`).style.width = `${cpu}%`;
+            
+            document.getElementById(`ram-${node}`).innerText = `${currentRam.toFixed(2)}GB / ${maxRam}GB`;
+            document.getElementById(`ram-bar-${node}`).style.width = `${ramPct}%`;
+            
+            let baseLat = node === 'hub' ? 4 : node === 'web2' ? 7 : 8;
+            let lat = baseLat + Math.floor(Math.random() * 2) - 1;
+            document.getElementById(`lat-${node}`).innerText = `${lat}ms`;
+        });
+        
+        if(Math.random() > 0.7) {
+            const nodes = ['hub_server (54.221.145.78)', 'Web_server2 (3.86.218.182)', 'Web_server (3.87.68.225)'];
+            const n = nodes[Math.floor(Math.random()*nodes.length)];
+            const time = new Date().toLocaleTimeString();
+            const log = document.createElement('div');
+            log.innerHTML = `<span class="text-slate-500">[${time}]</span> Receiving VPC flow logs from ${n}... <span class="text-green-400">SYNCED</span>`;
+            term.appendChild(log);
+            term.scrollTop = term.scrollHeight;
+        }
+    }, 2000);
+}
+
+document.addEventListener('DOMContentLoaded',()=>{initTrafficCharts();refreshOverview();refreshAlerts();refreshBlocked();refreshRules();refreshReports()});
+</script></body></html>

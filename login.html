@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>NeuralNet IPS — Login</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+body { background: #020617; background-image: radial-gradient(circle at center, #0f172a 0%, #020617 100%); }
+.glitch { text-shadow: 0 0 10px rgba(59, 130, 246, 0.8); }
+</style>
+</head>
+<body class="text-slate-300 font-sans h-screen flex items-center justify-center">
+
+<div class="bg-slate-900/80 backdrop-blur border border-slate-800 p-8 rounded-2xl shadow-2xl w-full max-w-md">
+<div class="text-center mb-8">
+<h1 class="text-4xl font-bold text-white tracking-widest glitch mb-2">Neural<span class="text-blue-500">Net</span></h1>
+<p class="text-slate-500 text-sm font-mono tracking-widest uppercase">Admin Authorization</p>
+</div>
+
+<form id="login-form" class="space-y-6">
+<div id="error-msg" class="hidden bg-red-950/50 border border-red-500/50 text-red-400 text-xs p-3 rounded text-center">Invalid credentials. Access denied.</div>
+<div>
+<label class="block text-xs font-mono text-slate-500 mb-2">OPERATOR ID</label>
+<input type="text" id="username" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition-colors font-mono" placeholder="admin" required>
+</div>
+<div>
+<label class="block text-xs font-mono text-slate-500 mb-2">ACCESS KEY</label>
+<input type="password" id="password" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition-colors tracking-widest" placeholder="••••••••" required>
+</div>
+
+<button type="submit" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-lg shadow-[0_0_15px_rgba(59,130,246,0.4)] transition-all active:scale-95 tracking-wider mt-4">
+INITIALIZE SESSION
+</button>
+</form>
+
+<div class="text-center mt-6 text-[10px] text-slate-600 font-mono">
+SERVER: US-EAST-1 • ML ENGINE: SECURE
+</div>
+</div>
+
+<script>
+document.getElementById('login-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const u = document.getElementById('username').value.toLowerCase();
+    const p = document.getElementById('password').value;
+    
+    // Hardcoded auth for project
+    if(u === 'admin' && p === 'admin') {
+        localStorage.setItem('ips_auth', 'true');
+        window.location.href = 'index.html';
+    } else {
+        document.getElementById('error-msg').classList.remove('hidden');
+    }
+});
+
+// redirect if already logged in
+if (localStorage.getItem('ips_auth') === 'true') {
+    window.location.href = 'index.html';
+}
+</script>
+
+</body>
+</html>

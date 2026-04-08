@@ -1,0 +1,150 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*::-webkit-scrollbar{width:6px}*::-webkit-scrollbar-track{background:#0f172a}*::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}
+.page{display:none}.page.active{display:block}
+.nav-item{transition:all .2s}.nav-item:hover,.nav-item.active{background:#1e293b;color:#3b82f6}
+.badge-blocked{background:#7f1d1d;color:#fca5a5;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.badge-allowed{background:#14532d;color:#86efac;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.card-stat{transition:transform .2s}.card-stat:hover{transform:translateY(-3px)}
+@keyframes pulse-dot{0%,100%{opacity:.3;transform:scale(1)}50%{opacity:1;transform:scale(2)}}
+.threat-dot{animation:pulse-dot 2s infinite}
+.glitch-text{text-shadow:0 0 5px rgba(239,68,68,.8)}
+.toggle-switch{position:relative;width:40px;height:22px;background:#475569;border-radius:11px;cursor:pointer;transition:.3s;flex-shrink:0}
+.toggle-switch.on{background:#22c55e}.toggle-switch::after{content:'';position:absolute;width:16px;height:16px;background:#fff;border-radius:50%;top:3px;left:3px;transition:.3s}
+.toggle-switch.on::after{left:21px}
+#console-log::-webkit-scrollbar{width:8px}#console-log::-webkit-scrollbar-track{background:#0f172a}#console-log::-webkit-scrollbar-thumb{background:#334155;border-radius:4px}
+</style><title>NeuralNet IPS — Attack Simulator</title></head>
+<body class="bg-slate-950 text-slate-300 font-sans p-6">
+<header class="mb-8 border-b border-slate-800 pb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+<div><h1 class="text-3xl font-bold text-white tracking-wider">NeuralNet <span class="text-blue-500">IPS</span></h1>
+<p class="text-slate-500 text-sm mt-1">Live Attack Simulation Framework</p></div>
+<div class="flex items-center gap-4">
+<a href="index.html" class="text-xs text-blue-400 hover:text-blue-300 underline">Return to Dashboard</a>
+<div class="flex items-center gap-3 bg-slate-900 px-4 py-2 rounded-full border border-slate-700 shadow-[0_0_10px_rgba(34,197,94,0.2)]">
+<div class="w-3 h-3 rounded-full bg-green-500 animate-pulse"></div><span class="text-sm font-semibold text-green-400">ML Engine Active</span>
+</div></div></header>
+
+<div class="grid grid-cols-1 xl:grid-cols-2 gap-8">
+<div class="bg-slate-900 rounded-xl border border-slate-800 p-6"><h3 class="text-lg font-bold text-white mb-1 flex items-center gap-2"><span class="text-red-500">►</span>Step 1: Configure Attack</h3>
+<p class="text-sm text-slate-500 mb-5">Simulate a hacker sending malicious payloads to the network.</p>
+<div class="space-y-4">
+<div><label class="block text-sm font-medium text-slate-400 mb-2">Select Attack Method</label>
+<select id="attack-type" onchange="updatePayloadPreview()" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-white focus:outline-none focus:border-blue-500 transition-colors">
+<option value="normal">Normal User (Safe Web Browsing)</option><option value="sqli">Database Hack (SQL Injection)</option>
+<option value="syn">Server Crash Attempt (DDoS SYN Flood)</option><option value="ssh">Password Guessing (SSH Brute Force)</option></select></div>
+<div class="bg-slate-950 border border-slate-800 rounded-lg p-4 relative overflow-hidden">
+<div class="absolute top-0 left-0 w-1 h-full bg-blue-500" id="preview-indicator"></div>
+<h4 class="text-sm font-bold text-white mb-1">What is this attack doing?</h4>
+<p id="attack-desc" class="text-xs text-slate-400 mb-3">Standard HTTP traffic. Normal inter-arrival times.</p>
+<h4 class="text-sm font-bold text-white mb-1">The Actual Payload:</h4>
+<div id="payload-preview" class="bg-black text-green-400 font-mono text-[11px] p-2 rounded break-all">GET /api/v1/dashboard HTTP/1.1<br>Host: neuralnet.local</div></div>
+
+<div class="mt-4 mb-4"><label class="block text-sm font-medium text-slate-400 mb-2">Target AWS Server</label>
+<select id="target-server" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-white focus:outline-none focus:border-blue-500 transition-colors font-mono text-sm">
+<option value="54.221.145.78">hub_server (54.221.145.78)</option>
+<option value="34.229.123.188">Web_server2 (3.86.218.182)</option>
+<option value="54.89.162.227">Web_server (3.87.68.225)</option>
+</select></div>
+
+<div><label class="block text-sm font-medium text-slate-400 mb-2">Hacker's IP Address (Source)</label>
+<div class="flex gap-2">
+<input type="text" id="source-ip" value="192.168.1.45" class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-white focus:outline-none focus:border-blue-500">
+<button onclick="randomizeIP()" class="flex-shrink-0 bg-slate-800 hover:bg-slate-700 px-4 rounded-lg text-xs font-bold text-slate-300 transition-colors">SPOOF IP</button>
+</div></div>
+
+<div class="mt-4"><label class="block text-sm font-medium text-slate-400 mb-2">Payload Intensity / Evasion Level</label>
+<input type="range" id="attack-intensity" min="1" max="10" value="5" class="w-full accent-red-600">
+<div class="flex justify-between text-[10px] text-slate-500 mt-1"><span>1 (Stealth)</span><span>10 (Aggressive)</span></div>
+</div>
+<button onclick="executePayload()" class="w-full mt-4 bg-red-600 hover:bg-red-700 text-white font-bold py-4 rounded-lg shadow-[0_0_15px_rgba(220,38,38,0.5)] transition-all active:scale-95 text-lg tracking-wide">⚡ SEND PAYLOAD TO NETWORK</button>
+</div></div>
+<div class="bg-slate-900 rounded-xl border border-slate-800 p-6 flex flex-col"><h3 class="text-lg font-bold text-white mb-1 flex items-center gap-2"><span class="text-blue-500">🛡️</span>Step 2: ML Defense Engine Output</h3>
+<p class="text-sm text-slate-500 mb-5">The ML model analyzes the payload and decides to allow or block. This data goes straight to the SOC dashboard.</p>
+<div class="grid grid-cols-2 gap-4 mb-4">
+<div class="bg-slate-950 p-4 rounded-lg border border-slate-800"><p class="text-xs text-slate-500 mb-1">Active Model</p><p class="text-sm text-blue-400 font-mono">Isolation Forest v2</p></div>
+<div class="bg-slate-950 p-4 rounded-lg border border-slate-800"><p class="text-xs text-slate-500 mb-1">Total Threats Blocked</p><p id="threat-counter" class="text-3xl font-bold text-red-500">0</p></div></div>
+<div class="flex-grow bg-[#0a0a0a] rounded-lg border border-slate-700 flex flex-col overflow-hidden min-h-[350px]">
+<div class="bg-slate-800 px-4 py-2 text-xs text-slate-400 font-mono border-b border-slate-700 flex justify-between"><span>Live Network Inspector</span><span>root@neuralnet:~</span></div>
+<div id="console-log" class="p-4 font-mono text-sm h-[350px] overflow-y-auto flex flex-col gap-3">
+<div class="text-slate-500 text-xs">System initialized. Model loaded. Waiting for payloads...</div></div></div>
+</div></div>
+<script>
+function getEvents(){try{return JSON.parse(localStorage.getItem('ips_events')||'[]')}catch(e){return[]}}
+function saveEvents(ev){localStorage.setItem('ips_events',JSON.stringify(ev))}
+
+const attackInfo={
+normal:{desc:"Standard HTTP traffic. Low variance in packet size, normal inter-arrival times.",payload:"GET /api/v1/dashboard HTTP/1.1<br>Host: neuralnet.local<br>User-Agent: Mozilla/5.0",color:"bg-blue-500",tc:"text-green-400"},
+sqli:{desc:"Payload contains SQL signature characters. ML detects deviation from expected HTTP argument structure.",payload:"POST /login HTTP/1.1<br>username=admin\' UNION SELECT 1,2,3--",color:"bg-red-500",tc:"text-red-400"},
+syn:{desc:"High-frequency TCP SYN packets with no ACK. ML detects SYN flag dominance and zero payload.",payload:"TCP [SYN] Seq=0 Win=64240 Len=0 MSS=1460<br>[FLOOD x500 packets]",color:"bg-red-500",tc:"text-red-400"},
+ssh:{desc:"High volume of small fixed-size packets on Port 22. Deviates from human typing patterns.",payload:"SSH-2.0-OpenSSH_8.9p1<br>[Flow Burst: 120 pps detected]",color:"bg-red-500",tc:"text-red-400"}};
+
+function updatePayloadPreview(){
+const t=document.getElementById('attack-type').value,d=attackInfo[t];
+document.getElementById('attack-desc').textContent=d.desc;
+document.getElementById('payload-preview').innerHTML=d.payload;
+document.getElementById('payload-preview').className='bg-black font-mono text-[11px] p-2 rounded break-all '+d.tc;
+document.getElementById('preview-indicator').className='absolute top-0 left-0 w-1 h-full transition-colors '+d.color}
+
+let threatCount=getEvents().filter(e=>e.status==='blocked').length;
+document.getElementById('threat-counter').textContent=threatCount;
+
+function randomizeIP() {
+    const ip = Array.from({length: 4}, () => Math.floor(Math.random() * 256)).join('.');
+    document.getElementById('source-ip').value = ip;
+}
+
+function executePayload(){
+const at=document.getElementById('attack-type').value,ip=document.getElementById('source-ip').value;
+const intensity=document.getElementById('attack-intensity')?.value || 5;
+const t_sel=document.getElementById('target-server');
+const targetText = t_sel.options[t_sel.selectedIndex].text;
+const cl=document.getElementById('console-log'),tc=document.getElementById('threat-counter');
+const btn=document.querySelector('button[onclick="executePayload()"]');
+const time=new Date().toISOString(),conf=(Math.random()*(0.99-0.88)+0.88).toFixed(4),lat=Math.floor(Math.random()*45)+12;
+const codes={sqli:'INJECTION_SQL',syn:'DOS_SYN_FLOOD',ssh:'BRUTE_FORCE_SSH',normal:'NORMAL_TRAFFIC'};
+const sigs={sqli:'ET WEB_SERVER SQL Injection attempt',syn:'ET DOS SYN Flood detected',ssh:'ET SCAN SSH Brute Force attempt',normal:'Standard HTTP Request'};
+const sevs={sqli:'critical',syn:'critical',ssh:'high',normal:'info'};
+const evt={id:crypto.randomUUID().slice(0,8),timestamp:time,attack_type:at,src_ip:ip,classification:codes[at],severity:sevs[at],status:at==='normal'?'allowed':'blocked',confidence:at==='normal'?parseFloat((Math.random()*0.15).toFixed(4)):parseFloat(conf),signature:sigs[at]};
+const evts=getEvents();evts.unshift(evt);saveEvents(evts);
+
+btn.disabled = true;
+btn.innerHTML = '⚡ TRANSMITTING PAYLOAD... <span class="animate-pulse">_</span>';
+btn.classList.replace('bg-red-600', 'bg-slate-700');
+
+// Initial setup line
+const progressLine=document.createElement('div');
+progressLine.className='text-yellow-500 font-mono text-xs mb-3';
+progressLine.innerHTML=`[${new Date().toLocaleTimeString()}] Routing through VPC to target edge: <span class="text-white">${targetText}</span>...`;
+cl.appendChild(progressLine);
+cl.scrollTop=cl.scrollHeight;
+
+setTimeout(()=>{
+    progressLine.innerHTML += ` <span class="text-green-400">OK</span><br>Sending payload [Intensity: ${intensity}]...`;
+    
+    setTimeout(() => {
+        const le=document.createElement('div');
+        le.className='opacity-0 transition-opacity duration-300 mb-3 border-l-2 pl-3 pb-2 border-b border-slate-800/50 font-mono text-xs';
+        
+        if(at==='normal'){le.classList.add('border-blue-500');le.innerHTML='<div class="text-slate-500 mb-1">[INFO] '+time+' | src='+ip+' | proto=TCP</div><div class="text-blue-400 font-bold">INCOMING_PACKET: ALLOWED</div><div class="text-slate-600 mt-1">{ dest_port: 80, payload_len: 450, ml_score: 0.0211 }</div>'}
+        else{let ac=codes[at],vd='';
+        if(at==='syn')vd='"flags":["SYN"],"window_size":0,"payload_len":0,"intensity":'+intensity;
+        else if(at==='sqli')vd='"payload_entropy":4.82,"keyword_match":"UNION_SELECT","obfuscation_level":'+intensity;
+        else if(at==='ssh')vd='"dest_port":22,"flow_rate":"120pps","inter_arrival":0.004,"threads":'+intensity;
+        le.classList.add('border-red-600');le.innerHTML='<div class="flex items-center gap-2 mb-1"><span class="text-slate-500">'+time+'</span><span class="text-red-500 font-bold bg-red-950/40 px-1 rounded glitch-text">CRITICAL</span><span class="text-slate-400">src='+ip+'</span></div><div class="bg-[#050505] p-2 rounded border border-slate-800 text-slate-400 my-1"><span class="text-purple-400">ml_feature_vector</span> = {<span class="text-yellow-600"> '+vd+'</span>, "model_confidence": <span class="text-blue-400">'+conf+'</span>}</div><div class="flex items-center gap-2 mt-2"><span class="text-red-500 font-bold">► CLASSIFICATION: '+ac+'</span><span class="text-slate-500 text-[10px] bg-slate-900 px-1 rounded border border-slate-700">[Active_Block_Rule]</span></div>';
+        threatCount++;tc.textContent=threatCount;document.body.classList.add('bg-red-950/20');setTimeout(()=>document.body.classList.remove('bg-red-950/20'),200)}
+        
+        btn.disabled = false;
+        btn.innerHTML = '⚡ SEND PAYLOAD TO NETWORK';
+        btn.classList.replace('bg-slate-700', 'bg-red-600');
+        
+        cl.appendChild(le);
+        void le.offsetWidth;
+        le.classList.remove('opacity-0');
+        cl.scrollTop=cl.scrollHeight;
+    }, 600);
+}, lat*10);
+}
+updatePayloadPreview();
+</script></body></html>
